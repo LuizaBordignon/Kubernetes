@@ -209,3 +209,23 @@ kubectl rollout status deployment tarefas-backend
   ```bash
   kind delete cluster --name meu-cluster
   ```
+
+---
+
+## 6. Relatório de Aprendizado: o que aprendi e por que é essencial
+
+### O que eu aprendi na prática
+
+1. **Arquitetura desacoplada (Backend + Frontend):** construí uma API REST em **Elysia + TypeScript** separada de uma interface em **React + TypeScript**, já configurando CORS e uma rota `/health` voltada para monitoramento.
+2. **Containerização com Docker:** transformei cada parte em uma imagem isolada e portável (`Dockerfile` e `.dockerignore`), usando *multi-stage build* no frontend para compilar com Bun e servir apenas os arquivos estáticos em um Nginx leve.
+3. **Como um Cluster Kubernetes funciona de verdade:** entendi a divisão entre **Control Plane** (`kube-apiserver`, `etcd`, `kube-controller-manager`, `kube-scheduler`) e **Worker Nodes** (`kubelet`, *Container Runtime*, `Pods`), sabendo exatamente onde ficam os servidores e onde a minha aplicação roda.
+4. **Infraestrutura declarativa (YAML):** aprendi a declarar o estado desejado com **Deployment** (réplicas, `readinessProbe` e `livenessProbe`) e **Service** (endereço estável para os Pods).
+5. **Operação e resiliência ao vivo:** subi um cluster local com **Kind**, carreguei minhas imagens locais, usei `kubectl port-forward`, acompanhei eventos em tempo real (`kubectl get pods -w`), escalei réplicas (`kubectl scale`), fiz `rollout restart` e validei o *self-healing* na prática — tanto deletando Pods quanto simulando falha fatal de processo (`/crash`).
+
+### Por que isso é essencial
+
+* **Fim do "na minha máquina funciona":** o mesmo container que validei localmente roda de forma previsível em qualquer ambiente ou provedor de nuvem (como AWS EKS, Google GKE ou Azure AKS).
+* **Resiliência automática (Self-Healing):** falhas acontecem em produção (estouro de memória, exceções não tratadas, queda de servidor). Em vez de o sistema ficar fora do ar esperando alguém reiniciar na mão, o Kubernetes detecta o erro via *probes* ou queda de processo e recupera o serviço em segundos.
+* **Escala e atualização sem dor:** consigo aumentar a capacidade da aplicação com um comando (ou automaticamente por uso de CPU/memória) e publicar novas versões gradualmente (*rolling update*) sem derrubar os usuários que já estão usando o sistema.
+* **Base sólida para Cloud e DevOps:** entender na prática a relação entre aplicação → container → Pod → Deployment → Service → Cluster me dá o alicerce para trabalhar com arquiteturas modernas de microsserviços e nuvem.
+
