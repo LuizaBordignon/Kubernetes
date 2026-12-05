@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tarefas-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: tarefas-backend
+  template:
+    metadata:
+      labels:
+        app: tarefas-backend
+    spec:
+      containers:
+        - name: backend
+          image: tarefas-backend:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+spec:
+  selector:
+    app: tarefas-backend
+  ports:
+    - port: 3000
+      targetPort: 3000

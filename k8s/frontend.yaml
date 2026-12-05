@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tarefas-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tarefas-frontend
+  template:
+    metadata:
+      labels:
+        app: tarefas-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: tarefas-frontend:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+spec:
+  selector:
+    app: tarefas-frontend
+  ports:
+    - port: 8080
+      targetPort: 80

@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>Como funciona um Cluster Kubernetes (sem complicação)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Onest:wght@400;500;600;700&family=Oxanium:wght@600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --subtle: #F5F7F9;
+      --ink-strong: #1B2632;
+      --ink: #263444;
+      --ink-muted: #4A5D72;
+      --ink-subtle: #677A8E;
+      --line: #E3E8ED;
+      --line-strong: #CBD3DB;
+      --sand-bg: #FCFAF7;
+      --sand-border: #E6D5C1;
+      --sand-ink: #5B4630;
+      --sand-accent: #C9A96E;
+      --terms-ink: #5A4BD1;
+      --terms-bg: #ECEAFB;
+      --right-ink: #2F8A5B;
+      --right-bg: #E3F3EA;
+      --wrong-ink: #B83A31;
+      --wrong-bg: #FBE6E3;
+      --focus: #3767A8;
+
+      --sec-blue: #3767A8;
+      --sec-amber: #B87A12;
+      --sec-purple: #5A4BD1;
+      --sec-green: #2F8A5B;
+      --sec-teal: #0E7C86;
+      --sec-sand: #8A6A3F;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: light;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      padding: 40px 16px 72px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: var(--ink-strong);
+      font-size: clamp(24px, 3.4vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      text-wrap: balance;
+    }
+
+    .promise {
+      margin: 0 0 28px;
+      color: var(--ink-muted);
+      font-size: 17px;
+      line-height: 1.5;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink-strong);
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    code, .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88em;
+      font-variant-numeric: tabular-nums;
+      background: var(--subtle);
+      color: var(--ink-strong);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+
+    section {
+      margin-top: 36px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .sec-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: color-mix(in srgb, var(--sec-color) 12%, transparent);
+      color: var(--sec-color);
+    }
+
+    .sec-icon svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .sec-label {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--sec-color);
+    }
+
+    .diagram-box {
+      margin: 18px 0;
+      padding: 16px;
+      background: var(--subtle);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+
+    .diagram-box svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .key-idea {
+      margin: 18px 0;
+      padding: 18px 20px;
+      background: var(--sand-bg);
+      border: 1px solid var(--sand-border);
+      border-radius: 4px;
+    }
+
+    .key-idea-title {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--sand-ink);
+      margin-bottom: 6px;
+    }
+
+    .key-idea p {
+      color: var(--sand-ink);
+    }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .concept-card {
+      padding: 16px;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+    }
+
+    .concept-title {
+      font-weight: 600;
+      font-size: 16px;
+      color: var(--ink-strong);
+      margin-bottom: 6px;
+    }
+
+    .concept-meta {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    .part-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .part-card {
+      padding: 14px 16px;
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+    }
+
+    .part-card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .part-name {
+      font-weight: 600;
+      color: var(--ink-strong);
+    }
+
+    .part-role {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-subtle);
+    }
+
+    .term-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .term-item {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--bg);
+    }
+
+    .term-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--terms-bg);
+      color: var(--terms-ink);
+      font-weight: 500;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .term-def {
+      margin: 0;
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    .term-avoid {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ink-subtle);
+    }
+
+    .quiz-item {
+      margin-bottom: 24px;
+    }
+
+    .quiz-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .quiz-q {
+      font-weight: 500;
+      color: var(--ink-strong);
+      margin-bottom: 10px;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quiz-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .quiz-btn:hover {
+      background: var(--subtle);
+    }
+
+    .quiz-btn:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .quiz-btn.is-right {
+      background: var(--right-bg);
+      border-color: var(--right-ink);
+      color: var(--right-ink);
+    }
+
+    .quiz-btn.is-wrong {
+      background: var(--wrong-bg);
+      border-color: var(--wrong-ink);
+      color: var(--wrong-ink);
+    }
+
+    .quiz-feedback {
+      display: none;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      border: 1px solid var(--line);
+      background: var(--subtle);
+      color: var(--ink);
+    }
+
+    .quiz-feedback.is-visible {
+      display: block;
+    }
+
+    .quiz-feedback.is-right {
+      background: var(--right-bg);
+      border-color: var(--right-ink);
+      color: var(--right-ink);
+    }
+
+    .quiz-feedback.is-wrong {
+      background: var(--wrong-bg);
+      border-color: var(--wrong-ink);
+      color: var(--wrong-ink);
+    }
+
+    .sources-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sources-list a {
+      color: var(--focus);
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+    }
+
+    .sources-list a:hover {
+      border-bottom-color: var(--focus);
+    }
+
+    .next-badge {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 6px;
+      font-family: 'Oxanium', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--sand-bg);
+      border: 1px solid var(--sand-border);
+      color: var(--sand-ink);
+      border-radius: 4px;
+    }
+
+    @media print {
+      body {
+        padding: 0;
+      }
+      .quiz-feedback {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Como funciona um Cluster Kubernetes (sem complicação)</h1>
+      <p class="promise">Entenda onde ficam os servidores de verdade, o que cada peça é e o que ela precisa para manter sua aplicação no ar.</p>
+
+      <!-- MAPA GERAL (sempre 1 Chefe + 2 Operários) -->
+      <div class="diagram-box" aria-label="Visão geral: 1 servidor chefe e 2 servidores operários">
+        <svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" role="img">
+          <defs>
+            <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#3767A8"/>
+            </marker>
+            <marker id="arr-sand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#C9A96E"/>
+            </marker>
+          </defs>
+
+          <!-- Você -->
+          <rect x="14" y="76" width="124" height="68" rx="4" fill="#FFFFFF" stroke="#CBD3DB" stroke-width="1.5"/>
+          <text x="76" y="105" text-anchor="middle" font-family="Onest, sans-serif" font-size="13" font-weight="600" fill="#1B2632">Você</text>
+          <text x="76" y="125" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#4A5D72">"quero 3 cópias"</text>
+
+          <line x1="138" y1="110" x2="186" y2="110" stroke="#3767A8" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+
+          <!-- Cluster -->
+          <rect x="190" y="12" width="496" height="196" rx="4" fill="#FCFAF7" stroke="#E6D5C1" stroke-width="1.5"/>
+          <text x="204" y="32" font-family="Oxanium, sans-serif" font-size="11" font-weight="600" fill="#5B4630" letter-spacing="0.06em">CLUSTER = 3 SERVIDORES TRABALHANDO JUNTOS</text>
+
+          <!-- Servidor Chefe -->
+          <rect x="206" y="54" width="174" height="112" rx="4" fill="#FFFFFF" stroke="#3767A8" stroke-width="1.5"/>
+          <text x="293" y="80" text-anchor="middle" font-family="Onest, sans-serif" font-size="13" font-weight="600" fill="#1B2632">Servidor Chefe</text>
+          <text x="293" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#3767A8">(Control Plane)</text>
+          <text x="293" y="124" text-anchor="middle" font-family="Onest, sans-serif" font-size="12" fill="#4A5D72">Não roda sua API.</text>
+          <text x="293" y="142" text-anchor="middle" font-family="Onest, sans-serif" font-size="12" fill="#4A5D72">Só manda e vigia.</text>
+
+          <!-- Setas Chefe -> Operários -->
+          <path d="M 380 92 L 444 76" fill="none" stroke="#3767A8" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+          <path d="M 380 128 L 444 148" fill="none" stroke="#3767A8" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+          <path d="M 446 160 L 382 140" fill="none" stroke="#C9A96E" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-sand)"/>
+
+          <!-- Worker Node 1 -->
+          <rect x="448" y="44" width="224" height="70" rx="4" fill="#FFFFFF" stroke="#CBD3DB" stroke-width="1.5"/>
+          <text x="460" y="64" font-family="Onest, sans-serif" font-size="12" font-weight="600" fill="#1B2632">Servidor 1 (Worker Node 1)</text>
+          <rect x="460" y="74" width="94" height="28" rx="4" fill="#E3F3EA" stroke="#2F8A5B" stroke-width="1"/>
+          <text x="507" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#2F8A5B">Pod: API 1</text>
+          <rect x="564" y="74" width="94" height="28" rx="4" fill="#E3F3EA" stroke="#2F8A5B" stroke-width="1"/>
+          <text x="611" y="92" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#2F8A5B">Pod: API 2</text>
+
+          <!-- Worker Node 2 -->
+          <rect x="448" y="126" width="224" height="70" rx="4" fill="#FFFFFF" stroke="#CBD3DB" stroke-width="1.5"/>
+          <text x="460" y="146" font-family="Onest, sans-serif" font-size="12" font-weight="600" fill="#1B2632">Servidor 2 (Worker Node 2)</text>
+          <rect x="460" y="156" width="94" height="28" rx="4" fill="#E3F3EA" stroke="#2F8A5B" stroke-width="1"/>
+          <text x="507" y="174" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#2F8A5B">Pod: API 3</text>
+        </svg>
+      </div>
+    </header>
+
+    <!-- ANTES DE TUDO: CONCEITOS E O QUE CADA UM PRECISA -->
+    <section style="--sec-color: var(--sec-purple);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <span class="sec-label">Antes de tudo: o que é cada coisa e o que ela precisa</span>
+      </div>
+      <p>Muita gente trava em Kubernetes porque mistura o que é <strong>computador de verdade</strong> com o que é <strong>programa</strong>. Pense em camadas, de baixo para cima:</p>
+
+      <div class="concept-grid">
+        <div class="concept-card">
+          <div class="concept-title">1. Servidor (ou Node) — é o computador de verdade</div>
+          <p>É uma máquina física em um datacenter ou uma máquina virtual na nuvem (como uma instância EC2 na AWS, ou o seu próprio computador quando você estuda localmente). No Kubernetes, cada servidor conectado ao grupo recebe o apelido de <strong>Node</strong>.</p>
+          <div class="concept-meta"><strong>O que precisa para existir:</strong> Sistema operacional (Linux), memória RAM, processador (CPU) e rede/internet.</div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-title">2. Container — é a "marmita" fechada da sua aplicação</div>
+          <p>É um pacotinho que junta o código da sua API + tudo que ela precisa para rodar (Node.js, Python, bibliotecas). Assim ela funciona igual em qualquer servidor.</p>
+          <div class="concept-meta"><strong>O que precisa para rodar:</strong> Um servidor ligado + um programa que saiba abrir containers (chamado <strong>Container Runtime</strong>, como Docker ou <code>containerd</code>).</div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-title">3. Pod — é a "caixinha" que o Kubernetes coloca em volta do container</div>
+          <p>O Kubernetes não mexe direto no container solto; ele embrulha o container em uma caixinha chamada <strong>Pod</strong>. É essa caixinha que ganha um endereço IP interno para receber acessos.</p>
+          <div class="concept-meta"><strong>O que precisa para rodar:</strong> Um container pronto + um servidor operário (Worker Node) com espaço livre de memória e CPU.</div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-title">4. Control Plane (Servidor Chefe) — é o cérebro</div>
+          <p>É um servidor (ou serviço na nuvem) dedicado só a <strong>organizar e vigiar</strong>. Sua API não roda aqui dentro. Ele guarda seus pedidos e dá ordens para os outros servidores.</p>
+          <div class="concept-meta"><strong>O que precisa para funcionar:</strong> Estar conectado na mesma rede dos Worker Nodes e ter um banco interno (<code>etcd</code>) para lembrar o que você pediu.</div>
+        </div>
+
+        <div class="concept-card">
+          <div class="concept-title">5. Worker Node (Servidor Operário) — é quem faz o trabalho pesado</div>
+          <p>São os servidores onde os <strong>Pods</strong> com a sua API realmente ficam rodando e atendendo os clientes. Você pode ter 1, 2, 10 ou 100 Worker Nodes.</p>
+          <div class="concept-meta"><strong>O que precisa para funcionar:</strong> Um Container Runtime (para rodar containers) + um programinha chamado <code>kubelet</code> (que recebe as ordens do Servidor Chefe).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEGRAU 1: CENÁRIO SIMPLES -->
+    <section style="--sec-color: var(--sec-blue);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </span>
+        <span class="sec-label">1. O cenário simples (sem Kubernetes)</span>
+      </div>
+      <p>Imagine que você criou a API da sua loja (<code>loja-api</code>) e colocou dentro de um container.</p>
+      <p>No começo, você aluga <strong>1 único servidor</strong> na nuvem, instala o Docker nele e manda rodar sua API. Poucos clientes acessam, e tudo funciona bem.</p>
+    </section>
+
+    <!-- DEGRAU 2: O QUE QUEBRA -->
+    <section style="--sec-color: var(--sec-amber);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <span class="sec-label">2. O que quebra na prática</span>
+      </div>
+      <p>Chega a Black Friday e 20 vezes mais pessoas entram na loja ao mesmo tempo. A memória daquele único servidor enche e o container da sua API fecha sozinho.</p>
+      <p>O site sai do ar. Se você dormir e ninguém entrar no servidor para ligar o container de novo (ou comprar um segundo servidor e configurar tudo na mão), sua loja fica fora do ar até você acordar.</p>
+
+      <div class="diagram-box" aria-label="Falha em servidor único">
+        <svg viewBox="0 0 700 130" xmlns="http://www.w3.org/2000/svg" role="img">
+          <defs>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#B83A31"/>
+            </marker>
+          </defs>
+          <rect x="20" y="34" width="150" height="60" rx="4" fill="#FFFFFF" stroke="#CBD3DB" stroke-width="1.5"/>
+          <text x="95" y="60" text-anchor="middle" font-family="Onest, sans-serif" font-size="13" font-weight="600" fill="#1B2632">Clientes (20x)</text>
+          <text x="95" y="79" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#4A5D72">muitos pedidos</text>
+
+          <line x1="170" y1="64" x2="256" y2="64" stroke="#B83A31" stroke-width="1.8" marker-end="url(#arr-red)"/>
+
+          <rect x="260" y="24" width="220" height="80" rx="4" fill="#FBE6E3" stroke="#B83A31" stroke-width="1.5"/>
+          <text x="370" y="50" text-anchor="middle" font-family="Onest, sans-serif" font-size="13" font-weight="600" fill="#B83A31">1 Servidor Sozinho</text>
+          <text x="370" y="70" text-anchor="middle" font-family="Onest, sans-serif" font-size="12" fill="#B83A31">memória lotou → API caiu</text>
+          <text x="370" y="88" text-anchor="middle" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">sem ninguém para reiniciar</text>
+
+          <line x1="480" y1="64" x2="540" y2="64" stroke="#B83A31" stroke-width="1.8" marker-end="url(#arr-red)"/>
+
+          <rect x="544" y="34" width="136" height="60" rx="4" fill="#FFFFFF" stroke="#B83A31" stroke-width="1.5"/>
+          <text x="612" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="500" fill="#B83A31">Erro 502</text>
+          <text x="612" y="78" text-anchor="middle" font-family="Onest, sans-serif" font-size="12" fill="#4A5D72">loja fora do ar</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- DEGRAU 3: POR QUE QUEBRA -->
+    <section style="--sec-color: var(--sec-amber);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <span class="sec-label">3. Por que isso acontece</span>
+      </div>
+      <p>Porque servidores comuns são "cegos": se você tiver 2 servidores ligados, o Servidor 1 não sabe o que está acontecendo no Servidor 2.</p>
+      <p>Falta um <strong>gerente</strong> olhando todos os servidores de cima e garantindo automaticamente: <em>"a pessoa pediu 3 cópias dessa API; se 1 servidor cair, eu abro outra cópia no servidor que sobrou"</em>.</p>
+    </section>
+
+    <!-- DEGRAU 4: O CONCEITO -->
+    <section style="--sec-color: var(--sec-sand);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </span>
+        <span class="sec-label">4. A solução: Cluster Kubernetes</span>
+      </div>
+      <div class="key-idea">
+        <div class="key-idea-title">Ideia central</div>
+        <p>Um <strong>Cluster Kubernetes</strong> é um time de servidores trabalhando juntos como se fossem um só. Um servidor faz o papel de <strong>Chefe (Control Plane)</strong> e os outros fazem o papel de <strong>Operários (Worker Nodes)</strong>. Você só diz para o Chefe o resultado final que quer (ex.: "3 cópias da API no ar"), e ele se vira para distribuir e manter isso funcionando nos Operários.</p>
+      </div>
+    </section>
+
+    <!-- DEGRAU 5: COMO FUNCIONA POR DENTRO (MESMOS 2 WORKERS!) -->
+    <section style="--sec-color: var(--sec-green);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <span class="sec-label">5. Como o Chefe e os 2 Operários trabalham juntos</span>
+      </div>
+      <p>Olhe o mesmo cluster do mapa lá de cima (1 Chefe + 2 Operários), agora vendo o que existe <strong>dentro</strong> de cada servidor e o que cada pedacinho resolve:</p>
+
+      <div class="diagram-box" aria-label="Dentro do Control Plane e dos dois Worker Nodes">
+        <svg viewBox="0 0 700 310" xmlns="http://www.w3.org/2000/svg" role="img">
+          <defs>
+            <marker id="arr-b2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#3767A8"/>
+            </marker>
+            <marker id="arr-s2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 8 5 L 0 9 z" fill="#C9A96E"/>
+            </marker>
+          </defs>
+
+          <!-- SERVIDOR CHEFE (CONTROL PLANE) -->
+          <rect x="14" y="16" width="320" height="278" rx="4" fill="#FFFFFF" stroke="#3767A8" stroke-width="1.5"/>
+          <text x="28" y="38" font-family="Oxanium, sans-serif" font-size="11" font-weight="600" fill="#3767A8" letter-spacing="0.06em">SERVIDOR CHEFE (CONTROL PLANE)</text>
+
+          <rect x="28" y="54" width="292" height="48" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-width="1.2"/>
+          <text x="40" y="75" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#1B2632">1. kube-apiserver</text>
+          <text x="40" y="92" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">Recebe seu pedido ("quero 3 cópias")</text>
+
+          <rect x="28" y="114" width="292" height="48" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-width="1.2"/>
+          <text x="40" y="135" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#1B2632">2. etcd</text>
+          <text x="40" y="152" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">Anota no caderno: "meta = 3 cópias"</text>
+
+          <rect x="28" y="174" width="292" height="48" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-width="1.2"/>
+          <text x="40" y="195" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#1B2632">3. kube-controller-manager</text>
+          <text x="40" y="212" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">Vigia: se cair 1, manda criar outra</text>
+
+          <rect x="28" y="234" width="292" height="48" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-width="1.2"/>
+          <text x="40" y="255" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#1B2632">4. kube-scheduler</text>
+          <text x="40" y="272" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">Escolhe qual Operário tem espaço livre</text>
+
+          <!-- Setas Chefe -> Operário 1 e Operário 2 -->
+          <path d="M 334 95 L 392 80" fill="none" stroke="#3767A8" stroke-width="1.8" marker-end="url(#arr-b2)"/>
+          <path d="M 394 94 L 336 109" fill="none" stroke="#C9A96E" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-s2)"/>
+
+          <path d="M 334 220 L 392 220" fill="none" stroke="#3767A8" stroke-width="1.8" marker-end="url(#arr-b2)"/>
+          <path d="M 394 236 L 336 236" fill="none" stroke="#C9A96E" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-s2)"/>
+
+          <!-- WORKER NODE 1 -->
+          <rect x="396" y="16" width="290" height="132" rx="4" fill="#FFFFFF" stroke="#CBD3DB" stroke-width="1.5"/>
+          <text x="410" y="36" font-family="Oxanium, sans-serif" font-size="11" font-weight="600" fill="#4A5D72" letter-spacing="0.06em">SERVIDOR 1 (WORKER NODE 1)</text>
+
+          <rect x="410" y="48" width="262" height="34" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-width="1.2"/>
+          <text x="422" y="69" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#1B2632">kubelet</text>
+          <text x="480" y="69" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">recebe ordem + containerd</text>
+
+          <rect x="410" y="92" width="125" height="42" rx="4" fill="#E3F3EA" stroke="#2F8A5B" stroke-width="1.2"/>
+          <text x="472" y="111" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#2F8A5B">Pod: API 1</text>
+          <text x="472" y="126" text-anchor="middle" font-family="Onest, sans-serif" font-size="10" fill="#263444">Container rodando</text>
+
+          <rect x="547" y="92" width="125" height="42" rx="4" fill="#E3F3EA" stroke="#2F8A5B" stroke-width="1.2"/>
+          <text x="609" y="111" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#2F8A5B">Pod: API 2</text>
+          <text x="609" y="126" text-anchor="middle" font-family="Onest, sans-serif" font-size="10" fill="#263444">Container rodando</text>
+
+          <!-- WORKER NODE 2 -->
+          <rect x="396" y="162" width="290" height="132" rx="4" fill="#FFFFFF" stroke="#CBD3DB" stroke-width="1.5"/>
+          <text x="410" y="182" font-family="Oxanium, sans-serif" font-size="11" font-weight="600" fill="#4A5D72" letter-spacing="0.06em">SERVIDOR 2 (WORKER NODE 2)</text>
+
+          <rect x="410" y="194" width="262" height="34" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-width="1.2"/>
+          <text x="422" y="215" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#1B2632">kubelet</text>
+          <text x="480" y="215" font-family="Onest, sans-serif" font-size="11" fill="#4A5D72">recebe ordem + containerd</text>
+
+          <rect x="410" y="238" width="125" height="42" rx="4" fill="#E3F3EA" stroke="#2F8A5B" stroke-width="1.2"/>
+          <text x="472" y="257" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" font-weight="500" fill="#2F8A5B">Pod: API 3</text>
+          <text x="472" y="272" text-anchor="middle" font-family="Onest, sans-serif" font-size="10" fill="#263444">Container rodando</text>
+
+          <rect x="547" y="238" width="125" height="42" rx="4" fill="#F5F7F9" stroke="#CBD3DB" stroke-dasharray="4 3" stroke-width="1.2"/>
+          <text x="609" y="263" text-anchor="middle" font-family="Onest, sans-serif" font-size="11" fill="#677A8E">Espaço livre</text>
+        </svg>
+      </div>
+
+      <div class="part-grid">
+        <div class="part-card">
+          <div class="part-card-head">
+            <span class="part-name"><code>kube-apiserver</code> + <code>etcd</code></span>
+            <span class="part-role">No Servidor Chefe</span>
+          </div>
+          <p>O <code>kube-apiserver</code> é o balcão de atendimento do Chefe (onde você manda seus pedidos). O <code>etcd</code> é o caderno onde ele anota: <em>"precisa ter 3 cópias da loja-api"</em>.</p>
+        </div>
+
+        <div class="part-card">
+          <div class="part-card-head">
+            <span class="part-name"><code>kube-controller-manager</code></span>
+            <span class="part-role">No Servidor Chefe</span>
+          </div>
+          <p>É o fiscal. Se o <strong>Servidor 1</strong> desligar da tomada e as 2 cópias dele sumirem, o fiscal vê que só sobrou 1 cópia (no Servidor 2) e pede na hora mais 2 cópias novas.</p>
+        </div>
+
+        <div class="part-card">
+          <div class="part-card-head">
+            <span class="part-name"><code>kube-scheduler</code></span>
+            <span class="part-role">No Servidor Chefe</span>
+          </div>
+          <p>É quem escolhe a vaga. Ele olha qual Operário tem memória e CPU sobrando e manda os Pods novos para lá (por exemplo, para o espaço livre do <strong>Servidor 2</strong>).</p>
+        </div>
+
+        <div class="part-card">
+          <div class="part-card-head">
+            <span class="part-name"><code>kubelet</code> + Container Runtime</span>
+            <span class="part-role">Em cada Servidor Operário</span>
+          </div>
+          <p>Todo Operário tem um <code>kubelet</code> (o funcionário que obedece ao Chefe) e um Container Runtime (como o <code>containerd</code>). Quando o Chefe manda "suba o Pod API 3 aqui", o <code>kubelet</code> liga o container e avisa o Chefe: "está vivo!".</p>
+        </div>
+      </div>
+
+      <p><strong>E na nuvem (como na AWS)?</strong> Você não precisa montar o Servidor Chefe do zero. Com o <strong>Amazon EKS</strong>, a própria AWS cuida do Servidor Chefe para você nunca precisar se preocupar com ele, e você só conecta seus Servidores Operários (instâncias EC2).</p>
+    </section>
+
+    <!-- TERMOS -->
+    <section style="--sec-color: var(--sec-purple);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </span>
+        <span class="sec-label">Resumo dos termos</span>
+      </div>
+      <div class="term-list">
+        <div class="term-item">
+          <span class="term-badge">Node (Nó)</span>
+          <p class="term-def">Um servidor (computador físico ou máquina virtual) que faz parte do cluster.</p>
+          <p class="term-avoid">Avoid: achar que Node é um programa pequeno — Node é a máquina inteira.</p>
+        </div>
+        <div class="term-item">
+          <span class="term-badge">Control Plane</span>
+          <p class="term-def">O servidor (ou conjunto) que comanda o cluster, guarda suas metas e vigia tudo.</p>
+          <p class="term-avoid">Avoid: colocar sua API de clientes para rodar aqui; este é só o cérebro.</p>
+        </div>
+        <div class="term-item">
+          <span class="term-badge">Worker Node</span>
+          <p class="term-def">O servidor operário onde os Pods com a sua aplicação realmente rodam.</p>
+          <p class="term-avoid">Avoid: confundir com Container — o Worker Node é a máquina que hospeda vários containers.</p>
+        </div>
+        <div class="term-item">
+          <span class="term-badge">Pod</span>
+          <p class="term-def">A caixinha do Kubernetes que guarda seu container e dá um IP para ele.</p>
+          <p class="term-avoid">Avoid: chamar o servidor inteiro de Pod — um Worker Node pode ter vários Pods dentro.</p>
+        </div>
+        <div class="term-item">
+          <span class="term-badge">kubelet</span>
+          <p class="term-def">O programa dentro de cada Worker Node que obedece às ordens do Control Plane.</p>
+          <p class="term-avoid">Avoid: confundir com <code>kubectl</code> (que é o comando que você digita no seu terminal).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHECK -->
+    <section style="--sec-color: var(--sec-teal);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </span>
+        <span class="sec-label">Check — Teste se ficou claro</span>
+      </div>
+
+      <div class="quiz-item" data-answer="1">
+        <p class="quiz-q">1. Onde sua API (os Pods com seus containers) realmente roda para atender os clientes?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-btn" data-idx="0">Dentro do banco etcd no Servidor Chefe</button>
+          <button type="button" class="quiz-btn" data-idx="1">Nos Servidores Operários (Worker Nodes)</button>
+          <button type="button" class="quiz-btn" data-idx="2">Dentro do kube-scheduler</button>
+        </div>
+        <div class="quiz-feedback" data-reason="Correto: o Control Plane (Servidor Chefe) apenas coordena. Quem roda os Pods da sua aplicação são os Worker Nodes."></div>
+      </div>
+
+      <div class="quiz-item" data-answer="0">
+        <p class="quiz-q">2. Se o Servidor 1 (Worker Node 1) queimar e desligar, o que acontece com as 2 cópias que estavam nele?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-btn" data-idx="0">O Control Plane percebe a falta e manda subir cópias novas no Servidor 2 (se houver espaço)</button>
+          <button type="button" class="quiz-btn" data-idx="1">Nada acontece até você acordar e reiniciar manualmente</button>
+          <button type="button" class="quiz-btn" data-idx="2">O Servidor 2 desliga junto automaticamente</button>
+        </div>
+        <div class="quiz-feedback" data-reason="Correto: o kube-controller-manager vê que faltam cópias e o kube-scheduler aloca novas cópias no Worker Node 2."></div>
+      </div>
+
+      <div class="quiz-item" data-answer="2">
+        <p class="quiz-q">3. O que um Worker Node precisa ter instalado para conseguir rodar os Pods que o Chefe manda?</p>
+        <div class="quiz-options">
+          <button type="button" class="quiz-btn" data-idx="0">Apenas o banco etcd</button>
+          <button type="button" class="quiz-btn" data-idx="1">Um navegador Chrome aberto</button>
+          <button type="button" class="quiz-btn" data-idx="2">Um Container Runtime (como containerd) e o agente kubelet</button>
+        </div>
+        <div class="quiz-feedback" data-reason="Correto: o kubelet recebe a ordem do Chefe e usa o Container Runtime para executar os containers dentro dos Pods."></div>
+      </div>
+    </section>
+
+    <!-- FONTES -->
+    <section style="--sec-color: var(--sec-blue);">
+      <div class="sec-head">
+        <span class="sec-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <span class="sec-label">Fontes</span>
+      </div>
+      <ul class="sources-list">
+        <li>
+          <a href="https://aws.amazon.com/pt/what-is/kubernetes-cluster/" target="_blank" rel="noopener">AWS — O que é um cluster do Kubernetes?</a>
+        </li>
+        <li>
+          <a href="https://kubernetes.io/docs/concepts/overview/components/" target="_blank" rel="noopener">Kubernetes Official Docs — Kubernetes Components</a>
+          <span class="next-badge">Próxima leitura</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    document.querySelectorAll('.quiz-item').forEach(function (item) {
+      var correctIdx = Number(item.dataset.answer);
+      var feedback = item.querySelector('.quiz-feedback');
+      var reason = feedback.dataset.reason;
+      var buttons = item.querySelectorAll('.quiz-btn');
+
+      feedback.textContent = reason;
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var picked = Number(btn.dataset.idx);
+          buttons.forEach(function (b) {
+            b.classList.remove('is-right', 'is-wrong');
+          });
+          feedback.classList.remove('is-right', 'is-wrong');
+
+          if (picked === correctIdx) {
+            btn.classList.add('is-right');
+            feedback.classList.add('is-right', 'is-visible');
+            feedback.textContent = reason;
+          } else {
+            btn.classList.add('is-wrong');
+            feedback.classList.add('is-wrong', 'is-visible');
+            feedback.textContent = 'Não exatamente. ' + reason.replace(/^Correto:\s*/i, '');
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
